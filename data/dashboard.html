@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — SensoTemperatura ESP32</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">🌡 SensoTemperatura</div>
+  <div class="nav-links">
+    <a href="/dashboard.html" class="nav-link active">📊 Dashboard</a>
+  </div>
+  <div class="conn-badge">
+    <div class="conn-dot" id="connDot"></div>
+    <span id="connLabel">Conectando...</span>
+  </div>
+</nav>
+<main>
+  <!-- DS18B20 Cards -->
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DS18B20 Superior Frente</span><span class="card-badge" id="ds0Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="ds0Val">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Slot 0</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DS18B20 Superior Trasera</span><span class="card-badge" id="ds1Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="ds1Val">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Slot 1</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DS18B20 Inferior Frente</span><span class="card-badge" id="ds2Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="ds2Val">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Slot 2</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DS18B20 Inferior Trasera</span><span class="card-badge" id="ds3Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="ds3Val">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Slot 3</div></div></div>
+  </div>
+  <!-- DHT22 Cards -->
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DHT22 #1</span><span class="card-badge" id="dht0Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="dht0Temp">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Temp</div></div><div class="metric"><div><span class="metric-value" id="dht0Hum">—</span><span class="metric-unit">%</span></div><div class="metric-label">Humedad</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DHT22 #2</span><span class="card-badge" id="dht1Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="dht1Temp">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Temp</div></div><div class="metric"><div><span class="metric-value" id="dht1Hum">—</span><span class="metric-unit">%</span></div><div class="metric-label">Humedad</div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-icon">🌡</span><span class="card-title">DHT22 #3</span><span class="card-badge" id="dht2Badge">—</span></div>
+    <div class="card-body"><div class="metric"><div><span class="metric-value" id="dht2Temp">—</span><span class="metric-unit">°C</span></div><div class="metric-label">Temp</div></div><div class="metric"><div><span class="metric-value" id="dht2Hum">—</span><span class="metric-unit">%</span></div><div class="metric-label">Humedad</div></div></div>
+  </div>
+  <!-- Serial Monitor -->
+  <div class="card serial-card" style="grid-column: 1 / -1;">
+    <div class="card-header"><span class="card-icon">🖥</span><span class="card-title">Monitor Serial</span><span class="card-badge live" id="serialBadge">LIVE</span></div>
+    <div class="serial-toolbar"><div class="serial-controls"><button class="ctrl-btn danger" onclick="clearLog()">✕ Limpiar</button></div></div>
+    <div id="serialLog"></div>
+  </div>
+</main>
+<script src="/dashboard.js"></script>
+</body>
+</html>
