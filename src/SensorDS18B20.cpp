@@ -5,7 +5,9 @@ SensorDS18B20Manager::SensorDS18B20Manager(uint8_t dataPin, uint8_t expectedSens
       _expectedSensors(expectedSensors > MAX_SENSORS ? MAX_SENSORS : expectedSensors),
       _detectedSensors(0),
       _oneWire(_dataPin),
-      _sensors(&_oneWire) {
+      _sensors(&_oneWire),
+      _conversionRequestedAt(0),
+      _conversionPending(false) {
     for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
         _detectedValid[i] = false;
         _addressValid[i] = false;
@@ -15,11 +17,12 @@ SensorDS18B20Manager::SensorDS18B20Manager(uint8_t dataPin, uint8_t expectedSens
 void SensorDS18B20Manager::begin() {
     for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
         _detectedValid[i] = false;
-        _addressValid[i] = false;
+        // _addressValid[] NO se resetea aquí: puede haber sido configurado via
+        // setExpectedAddress() antes de llamar a begin(). Solo se limpia en el constructor.
     }
 
     _sensors.begin();
-    _sensors.setWaitForConversion(true);
+    _sensors.setWaitForConversion(false);  // No bloqueante: el loop no se congela 750ms
     _detectedSensors = _sensors.getDeviceCount();
 
     Serial.printf("[DS18B20] Detectados: %u\n", _detectedSensors);
@@ -83,6 +86,47 @@ void SensorDS18B20Manager::begin() {
 
 void SensorDS18B20Manager::requestTemperatures() {
     _sensors.requestTemperatures();
+    _conversionRequestedAt = millis();
+    _conversionPending = true;
+}
+
+void SensorDS18B20Manager::recover() {
+    Serial.println("[DS18B20] Iniciando recovery del bus OneWire...");
+    for (uint8_t i = 0; i < MAX_SENSORS; ++i) {
+        _detectedValid[i] = false;
+    }
+    _detectedSensors = 0;
+    _conversionPending = false;
+
+    _sensors.begin();
+    _detectedSensors = _sensors.getDeviceCount();
+
+    if (_detectedSensors == 0) {
+        Serial.println("[DS18B20] Recovery: bus vacio, sin sensores.");
+        return;
+    }
+
+    uint8_t toRegister = _detectedSensors < _expectedSensors ? _detectedSensors : _expectedSensors;
+    for (uint8_t i = 0; i < toRegister; ++i) {
+        if (_sensors.getAddress(_detectedAddresses[i], i)) {
+            _detectedValid[i] = true;
+        }
+    }
+
+    // Restaurar configuración que begin() dejó establecida originalmente
+    _sensors.setWaitForConversion(false);
+    for (uint8_t i = 0; i < toRegister; ++i) {
+        if (_detectedValid[i]) {
+            _sensors.setResolution(_detectedAddresses[i], 12);
+        }
+    }
+
+    Serial.printf("[DS18B20] Recovery OK: %u sensores detectados.\n", _detectedSensors);
+}
+
+bool SensorDS18B20Manager::isConversionReady() const {
+    if (!_conversionPending) return false;
+    return (millis() - _conversionRequestedAt) >= CONVERSION_TIME_MS;
 }
 
 bool SensorDS18B20Manager::readCelsiusByIndex(uint8_t index, float& temperature) {
@@ -98,6 +142,11 @@ bool SensorDS18B20Manager::readCelsiusByIndex(uint8_t index, float& temperature)
     }
 
     if (value == DEVICE_DISCONNECTED_C) {
+        return false;
+    }
+    // 85.0°C es el valor de power-on reset del DS18B20: no es temperatura real.
+    // Fuera de rango físico del sensor (-55°C a 125°C) también se descarta.
+    if (value == 85.0f || value < -55.0f || value > 125.0f) {
         return false;
     }
 

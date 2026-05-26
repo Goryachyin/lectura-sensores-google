@@ -51,7 +51,9 @@ const char WiFiManager::PAGE_SAVED[] PROGMEM = R"rawliteral(
 
 // ─── Constructor ──────────────────────────────────────────────────────────────
 WiFiManager::WiFiManager(const char* apSSID, const char* apPass)
-    : _apSSID(apSSID), _apPass(apPass), _connected(false), _server(80) {}
+    : _apSSID(apSSID), _apPass(apPass), _connected(false),
+      _inAPMode(false), _pendingRestart(false), _restartAt(0),
+      _disconnectedSince(0), _server(80) {}
 
 // ─── begin() ─────────────────────────────────────────────────────────────────
 bool WiFiManager::begin() {
@@ -74,12 +76,67 @@ bool WiFiManager::begin() {
 
 // ─── handlePortal() ───────────────────────────────────────────────────────────
 void WiFiManager::handlePortal() {
+    // Restart diferido: evita delay() bloqueante dentro del callback HTTP
+    if (_pendingRestart && millis() >= _restartAt) {
+        ESP.restart();
+    }
     _dns.processNextRequest();
     _server.handleClient();
 }
 
 // ─── isConnected() ────────────────────────────────────────────────────────────
 bool WiFiManager::isConnected() const {
+    return _connected;
+}
+
+// ─── isInAPMode() ─────────────────────────────────────────────────────────────
+bool WiFiManager::isInAPMode() const {
+    return _inAPMode;
+}
+
+// ─── checkAndReconnect() ──────────────────────────────────────────────────────
+bool WiFiManager::checkAndReconnect() {
+    if (WiFi.status() == WL_CONNECTED) {
+        _connected = true;
+        _disconnectedSince = 0;  // Resetear debounce: estamos conectados
+        return true;
+    }
+
+    _connected = false;
+
+    // Primera detección del corte: registrar el momento
+    if (_disconnectedSince == 0) {
+        _disconnectedSince = millis();
+        Serial.println("[WiFiManager] Conexion perdida. Esperando 3s antes de reconectar...");
+        return false;
+    }
+
+    // Debounce: esperar 3s de corte continuo antes de intentar reconexión
+    // agresiva. Cortes breves (<3s) son resueltos por el auto-reconnect
+    // interno del ESP32 sin interferencia.
+    if (millis() - _disconnectedSince < 3000) {
+        return false;
+    }
+
+    // Corte confirmado (>3s): intentar reconexión manual
+    _disconnectedSince = 0;
+    Serial.println("[WiFiManager] Corte confirmado >3s. Reconectando...");
+
+    WiFi.disconnect(true);
+    delay(200);
+
+    _prefs.begin("wifi-cfg", true);
+    String ssid = _prefs.getString("ssid", "");
+    String pass = _prefs.getString("pass", "");
+    _prefs.end();
+
+    if (ssid.length() > 0) {
+        _connected = _tryConnect(ssid, pass);
+    }
+
+    if (!_connected) {
+        Serial.println("[WiFiManager] Reconexion fallida. Reintento en proximo ciclo.");
+    }
     return _connected;
 }
 
@@ -95,6 +152,7 @@ void WiFiManager::clearCredentials() {
 bool WiFiManager::_tryConnect(const String& ssid, const String& pass) {
     Serial.printf("[WiFiManager] Conectando a: %s\n", ssid.c_str());
     WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);  // Explícito: permite al stack resolver cortes breves (<3s)
     WiFi.begin(ssid.c_str(), pass.c_str());
 
     for (int i = 0; i < 20; i++) {        // 10 s de espera máxima
@@ -115,6 +173,7 @@ bool WiFiManager::_tryConnect(const String& ssid, const String& pass) {
 
 // ─── _startAP() ──────────────────────────────────────────────────────────────
 void WiFiManager::_startAP() {
+    _inAPMode = true;
     WiFi.mode(WIFI_AP);
     WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
     WiFi.softAP(_apSSID, _apPass);
@@ -148,8 +207,10 @@ void WiFiManager::_registerRoutes() {
         _prefs.end();
 
         _server.send_P(200, "text/html", PAGE_SAVED);
-        delay(2000);
-        ESP.restart();
+        // Restart diferido: el loop sigue corriendo 2s para que el cliente
+        // reciba la respuesta HTTP antes de que el ESP32 se reinicie.
+        _pendingRestart = true;
+        _restartAt = millis() + 2000;
     });
 
     _server.onNotFound([this]() {

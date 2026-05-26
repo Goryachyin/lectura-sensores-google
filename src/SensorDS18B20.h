@@ -12,7 +12,9 @@ public:
     SensorDS18B20Manager(uint8_t dataPin, uint8_t expectedSensors);
 
     void begin();
+    void recover();   // Reinicializa el bus si todos los sensores fallan
     void requestTemperatures();
+    bool isConversionReady() const;
     bool readCelsiusByIndex(uint8_t index, float& temperature);
     bool setExpectedAddress(uint8_t logicalIndex, const uint8_t address[ADDRESS_LENGTH]);
     bool isMapped(uint8_t logicalIndex) const;
@@ -32,6 +34,11 @@ private:
 
     DeviceAddress _addresses[MAX_SENSORS];
     bool _addressValid[MAX_SENSORS];
+
+    // Conversión asíncrona: evita bloquear el loop 750ms
+    unsigned long _conversionRequestedAt;
+    bool _conversionPending;
+    static const uint16_t CONVERSION_TIME_MS = 760;
 
     bool _sameAddress(const DeviceAddress a, const DeviceAddress b) const;
     String _addressToString(const DeviceAddress address) const;

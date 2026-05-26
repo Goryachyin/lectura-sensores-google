@@ -12,9 +12,12 @@ public:
     // dsValid[4] : true si la lectura es válida
     // dht[3]     : lecturas DHT22 (temp, hum, valid)
     // rssi       : señal WiFi en dBm
+    // status     : "OK", "DS_ERR", "DHT_ERR" o "DS_ERR_DHT_ERR"
+    // uptime_s   : segundos desde el último boot (millis()/1000)
     // Retorna true si el servidor respondió 200.
     bool send(const float ds[4], const bool dsValid[4],
-              const SensorDHT22Manager::Reading dht[3], int8_t rssi);
+              const SensorDHT22Manager::Reading dht[3], int8_t rssi,
+              const char* status, uint32_t uptime_s);
 
 private:
     const char* _url;

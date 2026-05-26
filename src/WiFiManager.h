@@ -17,7 +17,16 @@ public:
     // Debe llamarse en cada iteración del loop() mientras !isConnected()
     void handlePortal();
 
+    // Verifica el estado real del WiFi y reconecta si es necesario.
+    // Llamar en cada ciclo del loop cuando isConnected() == true.
+    bool checkAndReconnect();
+
     bool isConnected() const;
+
+    // Devuelve true cuando el portal AP está activo (modo configuración).
+    // Distinto de !isConnected(): un dispositivo puede haber perdido WiFi
+    // sin estar en modo AP.
+    bool isInAPMode() const;
 
     // Borra las credenciales guardadas en NVS (útil para forzar reconfiguración)
     void clearCredentials();
@@ -31,6 +40,10 @@ private:
 
     // ── Estado ───────────────────────────────────────────────────────────────
     bool        _connected;
+    bool        _inAPMode;       // true solo cuando el portal AP está activo
+    bool        _pendingRestart;
+    unsigned long _restartAt;
+    unsigned long _disconnectedSince; // millis() cuando se detectó el primer corte; 0 = conectado
     DNSServer   _dns;
     WebServer   _server;
     Preferences _prefs;
